@@ -26,6 +26,16 @@ def require_service(module: str):
     return service
 
 
+def query_filters(service, request: Request) -> dict[str, str]:
+    """只把服务声明可过滤的查询参数收进 filters，避免任意参数穿透。"""
+    filterable = set(service.LIST_FIELDS) | set(getattr(service, "FILTER_FIELDS", []))
+    return {
+        key: value.strip()
+        for key, value in request.query_params.items()
+        if key in filterable and value.strip()
+    }
+
+
 @router.get("/{module}", response_model=PageResult[dict])
 def list_entries(
     module: str,
@@ -36,11 +46,7 @@ def list_entries(
     size: int = Query(default=20, ge=1, le=200),
 ) -> PageResult[dict]:
     service = require_service(module)
-    filters = {
-        key: value.strip()
-        for key, value in request.query_params.items()
-        if key in service.LIST_FIELDS and value.strip()
-    }
+    filters = query_filters(service, request)
     items, total = service.list_entries(
         filters=filters, keyword=keyword, status=status, page=page, size=size)
     return PageResult(items=items, total=total, page=page, size=size)
@@ -54,11 +60,7 @@ def export_entries(
     status: str | None = Query(default=None),
 ) -> StreamingResponse:
     service = require_service(module)
-    filters = {
-        key: value.strip()
-        for key, value in request.query_params.items()
-        if key in service.LIST_FIELDS and value.strip()
-    }
+    filters = query_filters(service, request)
     items, _ = service.list_entries(
         filters=filters, keyword=keyword, status=status, page=1, size=1_000_000)
     output = io.StringIO()
@@ -99,7 +101,8 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.run_action(
+        entry_id, payload.action.strip(), remark=payload.remark)
     return ActionResult(ok=entry is not None, message=message, entry=entry)
 
 

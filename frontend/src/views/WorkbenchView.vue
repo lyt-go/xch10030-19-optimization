@@ -15,6 +15,9 @@
       </div>
     </header>
 
+    <TransportReassignPanel v-if="moduleKey === 'transport_record'" />
+    <ExhibitEntryPanel v-else-if="moduleKey === 'exhibit_plan'" />
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -104,6 +107,8 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import TransportReassignPanel from './TransportReassignPanel.vue'
+import ExhibitEntryPanel from './ExhibitEntryPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)

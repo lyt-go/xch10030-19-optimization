@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.reassign_seed_data import EXTRA_TRANSPORT_ROWS, REASSIGN_CASES
+
 SEED_ROWS: dict[str, list[dict[str, Any]]] = {
     "artifact_register": [
         {"id": 1, "status": "已登记", "pending": False, "abnormal": False,
@@ -279,7 +281,9 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
          "运输方式": "防震专业运输车", "承运单位": "故宫运输",
          "起运时间": "2026-06-01 05:00", "到达时间": "2026-06-02 14:00",
          "押运人": "秦晓军", "备注说明": "归还时状态完好"},
+        *EXTRA_TRANSPORT_ROWS,
     ],
+    "transport_reassign": REASSIGN_CASES,
     "insurance_policy": [
         {"id": 1, "status": "保障中", "pending": False, "abnormal": False,
          "关联文物": "ARTI-0005紫檀木雕花屏风", "保险公司": "中国人民财产保险",

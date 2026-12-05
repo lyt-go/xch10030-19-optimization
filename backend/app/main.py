@@ -5,12 +5,15 @@
 """
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers import ROUTERS
+from app.routers.reassign import router as reassign_router
 from app.routers.resource import cross_router
+from app.services.transport_reassign import CaseNotFound, ReassignRuleError
 from app.store import store
 
 app = FastAPI(title="文物修复保护档案系统", version="1.0.0")
@@ -22,6 +25,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(CaseNotFound)
+async def case_not_found_handler(_request: Request, exc: CaseNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"ok": False, "message": str(exc)})
+
+
+@app.exception_handler(ReassignRuleError)
+async def reassign_rule_error_handler(_request: Request, exc: ReassignRuleError) -> JSONResponse:
+    # 与既有动作契约一致：业务规则失败返回 HTTP 200 + ok=false，携带冲突等附加信息。
+    return JSONResponse(
+        status_code=200,
+        content={"ok": False, "message": exc.message, **exc.extra},
+    )
+
 
 @app.get("/api/health")
 def health() -> dict[str, object]:
@@ -38,7 +56,11 @@ def overview() -> dict[str, object]:
 # 跨模块查询路由，prefix由main.py指定，放在 /api/{module} 之前注册
 app.include_router(cross_router, prefix="/api/cross")
 
-# 资源路由含 /api/{module}，必须放在 health / overview / cross 之后注册，
+# 运输改派专用路由（内含 /api/transport_record/reassign-filter 等固定路径别名），
+# 必须先于通用资源路由注册，避免被 /api/{module}/{entry_id} 动态路径抢先匹配。
+app.include_router(reassign_router)
+
+# 资源路由含 /api/{module}，必须放在 health / overview / cross / reassign 之后注册，
 # 否则固定路径会被动态路径抢先匹配。
 for module in ROUTERS:
     app.include_router(module.router)
